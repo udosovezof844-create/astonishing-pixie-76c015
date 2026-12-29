@@ -1,0 +1,13 @@
+OBC MARKET — PUBLISHING GUIDE
+
+1. Open https://app.netlify.com/drop in your browser.
+2. Sign in or create a Netlify account.
+3. Upload the OBC_MARKET_publish folder (or ZIP this folder and upload the ZIP).
+4. Wait for Netlify to publish the site.
+5. Open the generated https://....netlify.app address and test the public pages.
+6. In Netlify, open Site configuration / Domain management to change the generated site name or connect a domain you own.
+
+IMPORTANT: Publishing the HTML makes the front-end public; it does NOT activate real money movement or crypto trading.
+Before accepting customers or funds, configure and test the Supabase database schema, Row Level Security (RLS), storage policies, admin authorization and server-side ledger functions. Use a payment provider's server-verified checkout/webhooks for deposits and payouts. Never store secret/service-role keys in browser code. Complete security testing, identity/AML controls as applicable, and obtain the required Nigerian regulatory approvals/partnerships before offering regulated services.
+
+The current page includes deposit-request UI and admin approval calls, but those require the matching secure backend objects/functions and policies. Withdrawal, transfers and actual crypto execution are not live merely because the page is hosted.
