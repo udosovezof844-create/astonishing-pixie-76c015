@@ -206,6 +206,16 @@ a{color:#f8dda0}
  .sidebar{background:linear-gradient(90deg,#174632,#0b2d1e)}
 }
 
+/* SIGN-IN */
+.password-field{position:relative}
+.password-field input{padding-right:72px}
+.password-toggle{position:absolute;right:6px;top:13px;height:36px;padding:0 10px;background:transparent;border:0;color:#f8dda0;font-size:12px;font-weight:800}
+.auth-status{margin:0 0 14px;padding:12px 14px;border-radius:10px;font-size:13px;line-height:1.5;background:#38191d;color:#ffb3b7;border:1px solid #71343a}
+.auth-status.success{background:#123326;color:#8fe3b2;border-color:#276441}
+.auth-links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;margin-top:14px}
+.link-btn{background:none;border:0;padding:8px 0;color:#f8dda0;font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.link-btn:focus-visible,.password-toggle:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:6px}
+
 </style>
 </head>
 <body>
@@ -225,8 +235,8 @@ a{color:#f8dda0}
 <div id="authScreen" class="auth-wrap">
  <div class="brand" style="margin-bottom:12px">OBC <span>MARKET</span></div>
  <h1 id="authTitle">Welcome back</h1>
- <p class="muted">Your world. One marketplace.</p>
- <div class="auth-switch">
+ <p class="muted" id="authIntro">Your world. One marketplace.</p>
+ <div class="auth-switch" id="authSwitch">
   <button class="primary" id="loginTab" onclick="showAuth('login')">Login</button>
   <button class="secondary" id="registerTab" onclick="showAuth('register')">Create account</button>
  </div>
@@ -235,12 +245,25 @@ a{color:#f8dda0}
    <label class="muted">Full name</label>
    <input id="fullName" autocomplete="name" placeholder="Your full name">
   </div>
-  <label class="muted">Email address</label>
-  <input id="email" type="email" autocomplete="email" required placeholder="you@example.com">
-  <label class="muted">Password</label>
-  <input id="password" type="password" autocomplete="current-password" required minlength="6" placeholder="Enter password">
+  <div id="emailField">
+   <label class="muted" for="email">Email address</label>
+   <input id="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required placeholder="you@example.com">
+  </div>
+  <div id="passwordField">
+   <label class="muted" for="password" id="passwordLabel">Password</label>
+   <div class="password-field">
+    <input id="password" type="password" autocomplete="current-password" required minlength="6" placeholder="Enter password">
+    <button type="button" class="password-toggle" id="passwordToggle" aria-label="Show password" aria-controls="password">Show</button>
+   </div>
+  </div>
+  <div id="authStatus" class="auth-status hidden" role="alert"></div>
   <button class="primary full" id="authSubmit">Login to OBC MARKET</button>
  </form>
+ <div class="auth-links">
+  <button type="button" class="link-btn" id="forgotLink" onclick="showAuth('forgot')">Forgot password?</button>
+  <button type="button" class="link-btn" id="adminLoginLink" onclick="showAuth('admin')">Administrator sign in</button>
+  <button type="button" class="link-btn hidden" id="backToLogin" onclick="backToLogin()">Back to customer login</button>
+ </div>
  <p class="muted" style="margin-top:17px">Keep your password private.</p>
 </div>
 
@@ -514,6 +537,8 @@ a{color:#f8dda0}
 /* SUPABASE CONFIGURATION */
 const SUPABASE_URL="https://ipghjcblhmrohltliacp.supabase.co";
 const SUPABASE_KEY="sb_publishable_6QeObPXMUMCHQThYOImv2g_M4Rd9Zub";
+/* Read before createClient(), which consumes and clears the email-link parameters. */
+const authLinkParams=new URLSearchParams(location.hash.slice(1));
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 let currentUser=null,isAdmin=false,authMode="login";
@@ -576,50 +601,153 @@ function formatNumber(n,digits=2){
 function priceDigits(n){return n<0.0001?8:n<1?6:2}
 
 /* AUTHENTICATION */
+const authModes={
+ login:{title:"Welcome back",intro:"Your world. One marketplace.",submit:"Login to OBC MARKET"},
+ register:{title:"Create your account",intro:"Your world. One marketplace.",submit:"Create account"},
+ admin:{title:"Administrator sign in",intro:"Use your administrator email address and password.",submit:"Sign in as administrator"},
+ forgot:{title:"Reset your password",intro:"Enter your email address and we will send you a reset link.",submit:"Send reset link"},
+ recovery:{title:"Choose a new password",intro:"Enter a new password for your account.",submit:"Save new password"}
+};
 function showAuth(mode){
  authMode=mode;
- document.getElementById("nameField").classList.toggle("hidden",mode!=="register");
- document.getElementById("authTitle").textContent=mode==="login"?"Welcome back":"Create your account";
- document.getElementById("authSubmit").textContent=mode==="login"?"Login to OBC MARKET":"Create account";
- document.getElementById("loginTab").className=mode==="login"?"primary":"secondary";
- document.getElementById("registerTab").className=mode==="register"?"primary":"secondary";
+ const el=id=>document.getElementById(id),view=authModes[mode];
+ const newPassword=mode==="register"||mode==="recovery";
+ el("authTitle").textContent=view.title;
+ el("authIntro").textContent=view.intro;
+ el("authSubmit").textContent=view.submit;
+ el("authSwitch").classList.toggle("hidden",mode!=="login"&&mode!=="register");
+ el("loginTab").className=mode==="login"?"primary":"secondary";
+ el("registerTab").className=mode==="register"?"primary":"secondary";
+ el("nameField").classList.toggle("hidden",mode!=="register");
+ el("emailField").classList.toggle("hidden",mode==="recovery");
+ el("email").disabled=mode==="recovery";
+ el("passwordField").classList.toggle("hidden",mode==="forgot");
+ el("password").disabled=mode==="forgot";
+ el("password").value="";
+ el("password").autocomplete=newPassword?"new-password":"current-password";
+ el("passwordLabel").textContent=mode==="recovery"?"New password":"Password";
+ el("forgotLink").classList.toggle("hidden",mode!=="login"&&mode!=="admin");
+ el("adminLoginLink").classList.toggle("hidden",mode!=="login");
+ el("backToLogin").classList.toggle("hidden",mode==="login"||mode==="register");
+ setPasswordVisible(false);
+ setAuthStatus("");
+}
+function setPasswordVisible(visible){
+ const toggle=document.getElementById("passwordToggle");
+ document.getElementById("password").type=visible?"text":"password";
+ toggle.textContent=visible?"Hide":"Show";
+ toggle.setAttribute("aria-label",visible?"Hide password":"Show password");
+}
+document.getElementById("passwordToggle").addEventListener("click",()=>setPasswordVisible(document.getElementById("password").type==="password"));
+function setAuthStatus(msg,success=false){
+ const el=document.getElementById("authStatus");
+ el.textContent=msg;
+ el.classList.toggle("success",success);
+ el.classList.toggle("hidden",!msg);
+}
+async function backToLogin(){
+ /* A reset link signs the visitor in; abandoning the reset must not leave that session behind. */
+ if(authMode==="recovery")await sb.auth.signOut({scope:"local"});
+ showAuth("login");
+}
+function authErrorMessage(err){
+ switch(err?.code){
+  case "invalid_credentials":return "Incorrect email or password. Check both and try again, or use “Forgot password?” to set a new password.";
+  case "email_not_confirmed":return "Your email address has not been confirmed yet. Open the confirmation link we emailed you, then sign in.";
+  case "user_banned":return "This account has been suspended. Contact customer care.";
+  case "over_request_rate_limit":
+  case "over_email_send_rate_limit":return "Too many attempts. Wait a few minutes, then try again.";
+  case "same_password":return "Choose a password different from your current one.";
+ }
+ if(err?.name==="AuthRetryableFetchError")return "Could not reach the sign-in service. Check your connection and try again.";
+ return err?.message||"Sign-in failed. Please try again.";
+}
+/* Reads the admin role only from sources users cannot edit: app_metadata (fetched from the
+   Auth server, not the cached session), the profiles.role column and the database's own
+   is_obc_admin() check. user_metadata is user-editable and must never be used here.
+   This only decides what the page shows; RLS and the database functions enforce access. */
+async function checkAdminAccess(userId){
+ const [auth,profile,rpc]=await Promise.all([
+  sb.auth.getUser(),
+  sb.from("profiles").select("role").eq("id",userId).maybeSingle(),
+  sb.rpc("is_obc_admin")
+ ]);
+ const admin=(!auth.error&&auth.data.user?.id===userId&&auth.data.user.app_metadata?.role==="admin")
+  ||(!profile.error&&profile.data?.role==="admin")
+  ||(!rpc.error&&rpc.data===true);
+ return {admin,failed:!admin&&!!(auth.error||profile.error)};
 }
 document.getElementById("authForm").addEventListener("submit",async e=>{
  e.preventDefault();
- const btn=document.getElementById("authSubmit");btn.disabled=true;
+ const btn=document.getElementById("authSubmit"),mode=authMode;
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ const redirectUrl=location.origin+location.pathname;
+ btn.disabled=true;setAuthStatus("");
  try{
-  const email=document.getElementById("email").value.trim();
-  const password=document.getElementById("password").value;
-  let result;
-  if(authMode==="register"){
+  if(mode==="forgot"){
+   const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:redirectUrl});
+   if(error)throw error;
+   setAuthStatus("If an account exists for that email address, a reset link is on its way. Check your inbox and spam folder.",true);
+   return;
+  }
+  if(mode==="recovery"){
+   const {error}=await sb.auth.updateUser({password});
+   if(error)throw error;
+   await sb.auth.signOut();
+   showAuth("login");
+   setAuthStatus("Your password has been updated. Sign in with your new password.",true);
+   return;
+  }
+  if(mode==="register"){
    const full_name=document.getElementById("fullName").value.trim();
    if(!full_name)throw new Error("Enter your full name.");
-   result=await sb.auth.signUp({email,password,options:{data:{full_name}}});
-  }else result=await sb.auth.signInWithPassword({email,password});
-  if(result.error)throw result.error;
-  if(authMode==="register"&&!result.data.session)notify("Check your email to confirm your account.");
-  else await startApp(result.data.user);
- }catch(err){notify(err.message||"Login failed.");}
- finally{btn.disabled=false;}
+   const {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name},emailRedirectTo:redirectUrl}});
+   if(error)throw error;
+   if(!data.session){setAuthStatus("Check your email to confirm your account.",true);return}
+   await startApp(data.user);
+   return;
+  }
+  const {data,error}=await sb.auth.signInWithPassword({email,password});
+  if(error)throw error;
+  const access=await checkAdminAccess(data.user.id);
+  if(mode==="admin"&&!access.admin){
+   await sb.auth.signOut({scope:"local"});
+   throw new Error(access.failed
+    ?"Your password was accepted, but your administrator role could not be verified. Please try again."
+    :"Your password was accepted, but this account does not have administrator access. Use the customer login instead.");
+  }
+  await startApp(data.user,access,mode==="admin"?"admin":"dashboard");
+ }catch(err){
+  if(currentUser)notify(err.message||"Something went wrong. Refresh the page.");
+  else setAuthStatus(authErrorMessage(err));
+ }finally{btn.disabled=false;}
 });
 
-async function logout(){
- stopBinanceLiveFeed();await sb.auth.signOut();
- currentUser=null;isAdmin=false;
+function showSignedOut(){
+ stopBinanceLiveFeed();currentUser=null;isAdmin=false;
+ document.getElementById("adminDeposits").innerHTML="";
+ document.getElementById("adminTickets").innerHTML="";
  document.getElementById("app").classList.add("hidden");
  document.getElementById("authScreen").classList.remove("hidden");
  document.getElementById("topUser").textContent="Global Exchange";
 }
+async function logout(){
+ await sb.auth.signOut();
+ showSignedOut();
+}
 
-async function startApp(user){
- currentUser=user;
+async function startApp(user,access,landingPage="dashboard"){
+ access=access||await checkAdminAccess(user.id);
+ currentUser=user;isAdmin=access.admin;
+ document.getElementById("password").value="";
  document.getElementById("authScreen").classList.add("hidden");
  document.getElementById("app").classList.remove("hidden");
  document.getElementById("topUser").textContent=user.email||"OBC customer";
- const {data:profile}=await sb.from("profiles").select("role").eq("id",user.id).maybeSingle();
- isAdmin=profile?.role==="admin";
  document.getElementById("accountRole").textContent=isAdmin?"Administrator":"Customer";
  document.getElementById("adminNav").classList.toggle("hidden",!isAdmin);
+ if(access.failed)notify("Your account role could not be verified. Refresh the page to try again.");
+ go(landingPage);
  renderCoins();startBinanceLiveFeed();initAirtime();
  await refreshAll();await loadFxRates();
  renderChart("marketChart",selectedCoin);
@@ -983,15 +1111,19 @@ async function replyTicket(id){
 
 /* STARTUP */
 (async()=>{
+ sb.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT")showSignedOut();});
  const {data:{session}}=await sb.auth.getSession();
- if(session?.user)await startApp(session.user);
- sb.auth.onAuthStateChange((event,session)=>{
-  if(event==="SIGNED_OUT"){
-   stopBinanceLiveFeed();currentUser=null;isAdmin=false;
-   document.getElementById("app").classList.add("hidden");
-   document.getElementById("authScreen").classList.remove("hidden");
+ if(authLinkParams.has("error")){
+  history.replaceState(null,"",location.pathname+location.search);
+  if(!session){
+   showAuth("forgot");
+   setAuthStatus("That email link is invalid or has expired. Enter your email address to get a new password reset link.");
+   return;
   }
- });
+ }
+ if(authLinkParams.get("type")==="recovery"&&session){showAuth("recovery");return}
+ if(session?.user){await startApp(session.user);return}
+ if(location.hash==="#admin-login")showAuth("admin");
 })();
 </script>
 </body>
